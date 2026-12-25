@@ -2,74 +2,167 @@ import type { BillCategory, WalletStoreState, WalletTransaction } from '../types
 import { nowTimestamp, roundMoney } from '../data/seed';
 
 /**
- * Module 5 — Mandatory Enum
+ * Exact implementation mirrored from uploaded Digital_Wallet_Hackathon_Modules:
+ *  - Module 1: WalletSystem (showMenu, handleMenuChoice)
+ *  - Module 2: WalletUser, DigitalWallet (addMoney, transferMoney, displayBalance)
+ *  - Module 3: User, WalletUser extends User, WalletOperations, DigitalWallet implements WalletOperations
+ *  - Module 4: Wallet, WalletValidator (validateTransaction, makePayment), InsufficientBalanceException, InvalidAmountException
+ *  - Module 5: TransactionType, WalletData, TransactionProcessingThread, TransactionHistoryThread
  */
+
 export enum TransactionType {
   ADD_MONEY = 'ADD_MONEY',
   TRANSFER = 'TRANSFER',
   BILL_PAYMENT = 'BILL_PAYMENT',
 }
 
-/**
- * Module 4 — Mandatory Custom Exceptions
- */
 export class InsufficientBalanceException extends Error {
-  constructor(message: string) {
+  constructor(message: string = 'Insufficient wallet balance.') {
     super(message);
     this.name = 'InsufficientBalanceException';
   }
 }
 
 export class InvalidAmountException extends Error {
-  constructor(message: string) {
+  constructor(message: string = 'Amount must be greater than zero.') {
     super(message);
     this.name = 'InvalidAmountException';
   }
 }
 
-/**
- * Module 3 — Mandatory Interface
- */
 export interface WalletOperations {
   processTransaction(): void;
   showTransactionHistory(): WalletTransaction[];
 }
 
-/**
- * Module 3 — Mandatory Inheritance Hierarchy
- */
 export class User {
-  name: string;
-  mobileNumber: string;
+  protected name: string;
+  protected mobileNumber: string;
 
   constructor(name: string, mobileNumber: string) {
     this.name = name;
     this.mobileNumber = mobileNumber;
   }
+
+  getName(): string {
+    return this.name;
+  }
+
+  getMobileNumber(): string {
+    return this.mobileNumber;
+  }
 }
 
 export class WalletUser extends User {
-  walletId: number;
+  walletId: string;
 
-  constructor(name: string, mobileNumber: string, walletId: number) {
-    super(name, mobileNumber);
+  constructor(walletId: string, userName: string, mobileNumber: string) {
+    super(userName, mobileNumber);
     this.walletId = walletId;
   }
 
-  getWalletCode(): string {
-    return `WALLET${this.walletId}`;
+  getWalletId(): string {
+    return this.walletId;
+  }
+
+  getUserName(): string {
+    return this.name;
+  }
+
+  displayUserDetails(): { walletId: string; userName: string; mobileNumber: string } {
+    return {
+      walletId: this.walletId,
+      userName: this.name,
+      mobileNumber: this.mobileNumber,
+    };
   }
 }
 
-/**
- * Module 2, 3, 4 & 5 — Core DigitalWallet class implementing WalletOperations
- */
+export class Wallet {
+  private balance: number;
+
+  constructor(balance: number) {
+    this.balance = roundMoney(balance);
+  }
+
+  getBalance(): number {
+    return this.balance;
+  }
+
+  debit(amount: number): void {
+    this.balance = roundMoney(this.balance - roundMoney(amount));
+  }
+}
+
+export class WalletValidator {
+  private readonly wallet: Wallet;
+
+  constructor(wallet: Wallet) {
+    this.wallet = wallet;
+  }
+
+  validateTransaction(amount: number): void {
+    if (!Number.isFinite(amount) || roundMoney(amount) <= 0) {
+      throw new InvalidAmountException('Amount must be greater than zero.');
+    }
+    if (roundMoney(amount) > this.wallet.getBalance()) {
+      throw new InsufficientBalanceException('Insufficient wallet balance.');
+    }
+  }
+
+  makePayment(amount: number): { ok: boolean; message: string } {
+    try {
+      this.validateTransaction(amount);
+      this.wallet.debit(amount);
+      return { ok: true, message: 'Transaction successful.' };
+    } catch (e) {
+      if (e instanceof InsufficientBalanceException || e instanceof InvalidAmountException) {
+        return { ok: false, message: `Transaction failed: ${e.message}` };
+      }
+      return { ok: false, message: 'Transaction failed.' };
+    }
+  }
+}
+
+export class WalletData {
+  walletBalance: number;
+  transactionCount: number;
+  private history: WalletTransaction[];
+
+  constructor(initialBalance: number = 0, history: WalletTransaction[] = []) {
+    this.walletBalance = roundMoney(initialBalance);
+    this.history = [...history];
+    this.transactionCount = this.history.length;
+  }
+
+  process(type: TransactionType, amount: number, tx: WalletTransaction): void {
+    if (tx.status === 'SUCCESS') {
+      if (type === TransactionType.ADD_MONEY) {
+        this.walletBalance = roundMoney(this.walletBalance + roundMoney(amount));
+      } else {
+        this.walletBalance = roundMoney(this.walletBalance - roundMoney(amount));
+      }
+    }
+    this.transactionCount = this.transactionCount + 1;
+    this.history.unshift(tx);
+  }
+
+  displayHistory(): WalletTransaction[] {
+    return [...this.history];
+  }
+
+  displaySummary(): { walletBalance: number; transactionCount: number } {
+    return { walletBalance: this.walletBalance, transactionCount: this.transactionCount };
+  }
+}
+
 export class DigitalWallet implements WalletOperations {
   walletId: string;
   walletBalance: number;
-  transactionCount: number;
   owner: WalletUser;
-  private transactions: WalletTransaction[];
+  walletModel: Wallet;
+  validator: WalletValidator;
+  walletData: WalletData;
   private pendingAction: (() => void) | null = null;
 
   constructor(
@@ -80,42 +173,24 @@ export class DigitalWallet implements WalletOperations {
   ) {
     this.walletId = walletId;
     this.owner = owner;
-    this.walletBalance = roundMoney(initialBalance);
-    this.transactions = [...transactions];
-    this.transactionCount = this.transactions.length;
+    this.walletModel = new Wallet(initialBalance);
+    this.validator = new WalletValidator(this.walletModel);
+    this.walletBalance = this.walletModel.getBalance();
+    this.walletData = new WalletData(this.walletBalance, transactions);
   }
 
-  validateTransaction(amount: number): void {
+  private syncBalance(): void {
+    this.walletBalance = this.walletModel.getBalance();
+    this.walletData.walletBalance = this.walletBalance;
+  }
+
+  addMoney(amount: number, txnId: string, description: string = 'Added money to wallet'): WalletTransaction {
     if (!Number.isFinite(amount) || roundMoney(amount) <= 0) {
-      throw new InvalidAmountException(
-        'Invalid amount. Amount must be greater than ₹0.00.'
-      );
+      throw new InvalidAmountException('Amount must be greater than zero.');
     }
-    const requested = roundMoney(amount);
-    if (this.walletBalance < requested) {
-      throw new InsufficientBalanceException(
-        `Insufficient balance in ${this.walletId}. Available: ₹${this.walletBalance.toFixed(2)}.`
-      );
-    }
-  }
-
-  private validateAmountOnly(amount: number): number {
-    if (!Number.isFinite(amount) || roundMoney(amount) <= 0) {
-      throw new InvalidAmountException(
-        'Invalid amount. Amount must be greater than ₹0.00.'
-      );
-    }
-    return roundMoney(amount);
-  }
-
-  addMoney(
-    amount: number = 0,
-    txnId: string = '',
-    description: string = 'Added money to wallet'
-  ): WalletTransaction {
-    const safeAmount = this.validateAmountOnly(amount);
-    this.walletBalance = roundMoney(this.walletBalance + safeAmount);
-    this.transactionCount = this.transactionCount + 1;
+    const safeAmount = roundMoney(amount);
+    this.walletModel = new Wallet(roundMoney(this.walletModel.getBalance() + safeAmount));
+    this.validator = new WalletValidator(this.walletModel);
     const tx: WalletTransaction = {
       transactionId: txnId,
       date: nowTimestamp(),
@@ -125,27 +200,27 @@ export class DigitalWallet implements WalletOperations {
       amount: safeAmount,
       status: 'SUCCESS',
     };
-    this.transactions.unshift(tx);
+    this.walletData.process(TransactionType.ADD_MONEY, safeAmount, tx);
+    this.syncBalance();
     return tx;
   }
 
   transferMoney(
-    receiver?: DigitalWallet,
-    amount: number = 0,
-    txnId: string = ''
+    receiver: DigitalWallet,
+    amount: number,
+    txnId: string
   ): { senderTx: WalletTransaction; receiverTx: WalletTransaction } {
     if (!receiver) {
-      throw new InvalidAmountException('Receiver wallet does not exist.');
+      throw new InvalidAmountException('Receiver wallet not found.');
     }
     if (receiver.walletId === this.walletId) {
       throw new InvalidAmountException('Sender and receiver wallets must be different.');
     }
-    this.validateTransaction(amount);
+    this.validator.validateTransaction(amount);
     const safeAmount = roundMoney(amount);
     const ts = nowTimestamp();
 
-    this.walletBalance = roundMoney(this.walletBalance - safeAmount);
-    this.transactionCount = this.transactionCount + 1;
+    this.walletModel.debit(safeAmount);
     const senderTx: WalletTransaction = {
       transactionId: txnId,
       date: ts,
@@ -155,10 +230,11 @@ export class DigitalWallet implements WalletOperations {
       amount: safeAmount,
       status: 'SUCCESS',
     };
-    this.transactions.unshift(senderTx);
+    this.walletData.process(TransactionType.TRANSFER, safeAmount, senderTx);
+    this.syncBalance();
 
-    receiver.walletBalance = roundMoney(receiver.walletBalance + safeAmount);
-    receiver.transactionCount = receiver.transactionCount + 1;
+    receiver.walletModel = new Wallet(roundMoney(receiver.walletModel.getBalance() + safeAmount));
+    receiver.validator = new WalletValidator(receiver.walletModel);
     const receiverTx: WalletTransaction = {
       transactionId: txnId,
       date: ts,
@@ -168,20 +244,21 @@ export class DigitalWallet implements WalletOperations {
       amount: safeAmount,
       status: 'SUCCESS',
     };
-    receiver.transactions.unshift(receiverTx);
+    receiver.walletData.process(TransactionType.ADD_MONEY, safeAmount, receiverTx);
+    receiver.syncBalance();
 
     return { senderTx, receiverTx };
   }
 
-  payBill(
-    category: BillCategory,
-    amount: number,
-    txnId: string
-  ): WalletTransaction {
-    this.validateTransaction(amount);
+  payBill(category: BillCategory, amount: number, txnId: string): WalletTransaction {
+    const result = this.validator.makePayment(amount);
+    if (!result.ok) {
+      if (!Number.isFinite(amount) || roundMoney(amount) <= 0) {
+        throw new InvalidAmountException('Amount must be greater than zero.');
+      }
+      throw new InsufficientBalanceException('Insufficient wallet balance.');
+    }
     const safeAmount = roundMoney(amount);
-    this.walletBalance = roundMoney(this.walletBalance - safeAmount);
-    this.transactionCount = this.transactionCount + 1;
     const tx: WalletTransaction = {
       transactionId: txnId,
       date: nowTimestamp(),
@@ -191,17 +268,17 @@ export class DigitalWallet implements WalletOperations {
       amount: safeAmount,
       status: 'SUCCESS',
     };
-    this.transactions.unshift(tx);
+    this.walletData.process(TransactionType.BILL_PAYMENT, safeAmount, tx);
+    this.syncBalance();
     return tx;
   }
 
-  recordFailedTransaction(
+  recordFailed(
     type: TransactionType,
     amount: number,
     txnId: string,
     description: string
   ): WalletTransaction {
-    this.transactionCount = this.transactionCount + 1;
     const tx: WalletTransaction = {
       transactionId: txnId,
       date: nowTimestamp(),
@@ -211,7 +288,7 @@ export class DigitalWallet implements WalletOperations {
       amount: Number.isFinite(amount) ? Math.max(0, roundMoney(amount)) : 0,
       status: 'FAILED',
     };
-    this.transactions.unshift(tx);
+    this.walletData.process(type, tx.amount, tx);
     return tx;
   }
 
@@ -221,11 +298,12 @@ export class DigitalWallet implements WalletOperations {
     balance: number;
     transactionCount: number;
   } {
+    const summary = this.walletData.displaySummary();
     return {
       walletId: this.walletId,
-      name: this.owner.name,
-      balance: this.walletBalance,
-      transactionCount: this.transactionCount,
+      name: this.owner.getUserName(),
+      balance: this.walletModel.getBalance(),
+      transactionCount: summary.transactionCount,
     };
   }
 
@@ -235,23 +313,20 @@ export class DigitalWallet implements WalletOperations {
 
   processTransaction(): void {
     if (this.pendingAction) {
-      const action = this.pendingAction;
+      const fn = this.pendingAction;
       this.pendingAction = null;
-      action();
+      fn();
     }
   }
 
   showTransactionHistory(): WalletTransaction[] {
-    return [...this.transactions];
+    return this.walletData.displayHistory();
   }
 }
 
-/**
- * Module 5 — Mandatory Worker / Runnable Equivalents
- */
 export class TransactionProcessingThread {
-  run(operation: () => void): void {
-    operation();
+  run(work: () => void): void {
+    work();
   }
 }
 
@@ -261,9 +336,6 @@ export class TransactionHistoryThread {
   }
 }
 
-/**
- * Module 1 & 2 — Central Coordinator Class
- */
 export class WalletSystem {
   private wallets = new Map<string, DigitalWallet>();
   private nextWalletNum: number;
@@ -280,8 +352,7 @@ export class WalletSystem {
     this.allTransactions = [...state.transactions];
 
     for (const acc of state.wallets) {
-      const numericId = Number(acc.walletId.replace(/\D/g, '')) || 1000;
-      const owner = new WalletUser(acc.name, acc.mobileNumber, numericId);
+      const owner = new WalletUser(acc.walletId, acc.name, acc.mobileNumber);
       const txns = state.transactions.filter((t) => t.walletId === acc.walletId);
       this.wallets.set(acc.walletId, new DigitalWallet(acc.walletId, owner, acc.balance, txns));
     }
@@ -295,12 +366,12 @@ export class WalletSystem {
       'Pay Bills',
       'Check Wallet Balance',
       'View Transaction History',
+      'Exit',
     ];
   }
 
   handleMenuChoice(choice: number): string {
-    const items = this.showMenu();
-    return items[choice - 1] ?? 'Overview';
+    return this.showMenu()[choice - 1] ?? 'Invalid menu choice. Please select 1 to 7.';
   }
 
   private nextTxnId(): string {
@@ -310,11 +381,10 @@ export class WalletSystem {
   }
 
   createWallet(name: string, mobileNumber: string): { state: WalletStoreState; walletId: string } {
-    const numericId = this.nextWalletNum;
-    const walletId = `WALLET${numericId}`;
+    const walletId = `WALLET${this.nextWalletNum}`;
     this.nextWalletNum += 1;
-    const user = new WalletUser(name.trim(), mobileNumber.trim(), numericId);
-    const wallet = new DigitalWallet(walletId, user, 0, []);
+    const owner = new WalletUser(walletId, name.trim(), mobileNumber.trim());
+    const wallet = new DigitalWallet(walletId, owner, 0, []);
     this.wallets.set(walletId, wallet);
     this.activeWalletId = walletId;
     return { state: this.toState(), walletId };
@@ -338,18 +408,15 @@ export class WalletSystem {
           const tx = wallet.addMoney(amount, txnId);
           this.allTransactions.unshift(tx);
         } catch (err) {
-          if (err instanceof InvalidAmountException) {
-            const failed = wallet.recordFailedTransaction(
-              TransactionType.ADD_MONEY,
-              amount,
-              txnId,
-              'Add money failed: Invalid amount'
-            );
-            this.allTransactions.unshift(failed);
-            error = `InvalidAmountException: ${err.message}`;
-          } else {
-            error = 'Unable to complete deposit.';
-          }
+          const msg = err instanceof Error ? err.message : 'Amount must be greater than zero.';
+          const failed = wallet.recordFailed(
+            TransactionType.ADD_MONEY,
+            0,
+            txnId,
+            `Add money failed: ${msg}`
+          );
+          this.allTransactions.unshift(failed);
+          error = `InvalidAmountException: ${msg}`;
         }
       });
       wo.processTransaction();
@@ -366,37 +433,26 @@ export class WalletSystem {
     const sender = this.wallets.get(senderId);
     const receiver = this.wallets.get(receiverId);
     if (!sender || !receiver) {
-      return { state: this.toState(), error: 'Both sender and receiver wallets must exist.' };
+      return { state: this.toState(), error: 'Receiver wallet not found.' };
     }
     if (senderId === receiverId) {
       return { state: this.toState(), error: 'Sender and receiver wallets must be different.' };
     }
     try {
-      sender.validateTransaction(amount);
+      sender.validator.validateTransaction(amount);
       return { state: this.toState(), error: null };
     } catch (err) {
       const txnId = this.nextTxnId();
-      if (err instanceof InvalidAmountException) {
-        const failed = sender.recordFailedTransaction(
-          TransactionType.TRANSFER,
-          0,
-          txnId,
-          `Transfer to ${receiverId} failed: Invalid amount`
-        );
-        this.allTransactions.unshift(failed);
-        return { state: this.toState(), error: `InvalidAmountException: ${err.message}` };
-      }
-      if (err instanceof InsufficientBalanceException) {
-        const failed = sender.recordFailedTransaction(
-          TransactionType.TRANSFER,
-          amount,
-          txnId,
-          `Transfer to ${receiverId} failed: Insufficient balance`
-        );
-        this.allTransactions.unshift(failed);
-        return { state: this.toState(), error: `InsufficientBalanceException: ${err.message}` };
-      }
-      return { state: this.toState(), error: 'Unable to validate transfer.' };
+      const excName = err instanceof Error ? err.name : 'TransactionException';
+      const msg = err instanceof Error ? err.message : 'Transaction failed.';
+      const failed = sender.recordFailed(
+        TransactionType.TRANSFER,
+        err instanceof InvalidAmountException ? 0 : amount,
+        txnId,
+        `Transfer to ${receiverId} failed: ${msg}`
+      );
+      this.allTransactions.unshift(failed);
+      return { state: this.toState(), error: `${excName}: ${msg}` };
     }
   }
 
@@ -408,7 +464,7 @@ export class WalletSystem {
     const sender = this.wallets.get(senderId);
     const receiver = this.wallets.get(receiverId);
     if (!sender || !receiver) {
-      return { state: this.toState(), error: 'Both sender and receiver wallets must exist.' };
+      return { state: this.toState(), error: 'Receiver wallet not found.' };
     }
     const txnId = this.nextTxnId();
     let error: string | null = null;
@@ -436,31 +492,20 @@ export class WalletSystem {
       return { state: this.toState(), error: 'Selected wallet does not exist.' };
     }
     try {
-      wallet.validateTransaction(amount);
+      wallet.validator.validateTransaction(amount);
       return { state: this.toState(), error: null };
     } catch (err) {
       const txnId = this.nextTxnId();
-      if (err instanceof InvalidAmountException) {
-        const failed = wallet.recordFailedTransaction(
-          TransactionType.BILL_PAYMENT,
-          0,
-          txnId,
-          `${category} bill failed: Invalid amount`
-        );
-        this.allTransactions.unshift(failed);
-        return { state: this.toState(), error: `InvalidAmountException: ${err.message}` };
-      }
-      if (err instanceof InsufficientBalanceException) {
-        const failed = wallet.recordFailedTransaction(
-          TransactionType.BILL_PAYMENT,
-          amount,
-          txnId,
-          `${category} bill failed: Insufficient balance`
-        );
-        this.allTransactions.unshift(failed);
-        return { state: this.toState(), error: `InsufficientBalanceException: ${err.message}` };
-      }
-      return { state: this.toState(), error: 'Unable to validate bill payment.' };
+      const excName = err instanceof Error ? err.name : 'TransactionException';
+      const msg = err instanceof Error ? err.message : 'Transaction failed.';
+      const failed = wallet.recordFailed(
+        TransactionType.BILL_PAYMENT,
+        err instanceof InvalidAmountException ? 0 : amount,
+        txnId,
+        `${category} bill failed: ${msg}`
+      );
+      this.allTransactions.unshift(failed);
+      return { state: this.toState(), error: `${excName}: ${msg}` };
     }
   }
 
@@ -500,7 +545,7 @@ export class WalletSystem {
       return {
         walletId: info.walletId,
         name: info.name,
-        mobileNumber: w.owner.mobileNumber,
+        mobileNumber: w.owner.getMobileNumber(),
         balance: info.balance,
       };
     });
