@@ -1,0 +1,6 @@
+{
+  "name": "Digital Wallet Application",
+  "description": "Core Java OOP Hackathon (1BCS302) Digital Wallet Application with standalone website companion, interactive banking dashboard, and source explorer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

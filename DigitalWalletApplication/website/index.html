@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Wallet Application — Standalone Companion</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true">DW</span>
+        <span class="brand-name">DigitalWallet</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-link active" data-view="dashboard">Overview</button>
+        <button type="button" class="nav-link" data-view="wallets">Wallets</button>
+        <button type="button" class="nav-link" data-view="bills">Pay Bills</button>
+        <button type="button" class="nav-link" data-view="history">Transactions</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="footer-note">Standalone browser demo. Separate from the Core Java console application's in-memory data.</p>
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span class="page-heading" id="pageHeading">Overview</span>
+        </div>
+
+        <div class="topbar-right">
+          <label for="activeWalletSelect" class="sr-only">Active wallet</label>
+          <select id="activeWalletSelect" class="wallet-select" aria-label="Select active wallet"></select>
+          <button type="button" class="btn btn-primary" id="openCreateWalletBtn">New Wallet</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Dashboard View -->
+        <section id="view-dashboard" class="view active" aria-labelledby="welcomeTitle">
+          <div class="welcome-block">
+            <h1 id="welcomeTitle">Welcome back, <span id="heroUserName">Aarav Sharma</span></h1>
+            <p class="meta-line">
+              <span id="heroWalletId" class="mono">WALLET1001</span>
+              <span aria-hidden="true">·</span>
+              <span id="heroMobile">+91 9876543210</span>
+              <span aria-hidden="true">·</span>
+              <span>Simulated in-browser wallet</span>
+            </p>
+          </div>
+
+          <div class="metrics-grid">
+            <article class="metric-card metric-primary">
+              <span class="metric-label">Total Wallet Balance</span>
+              <strong class="metric-value mono" id="metricBalance">₹0.00</strong>
+              <span class="metric-sub" id="metricBalanceSub">Active account</span>
+            </article>
+            <article class="metric-card">
+              <span class="metric-label">Total Transactions</span>
+              <strong class="metric-value mono" id="metricCount">0</strong>
+              <span class="metric-sub">Recorded attempts</span>
+            </article>
+            <article class="metric-card">
+              <span class="metric-label">Money Added</span>
+              <strong class="metric-value mono" id="metricAdded">₹0.00</strong>
+              <span class="metric-sub">Successful credits</span>
+            </article>
+            <article class="metric-card">
+              <span class="metric-label">Money Transferred</span>
+              <strong class="metric-value mono" id="metricTransferred">₹0.00</strong>
+              <span class="metric-sub">Outgoing transfers</span>
+            </article>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header">
+              <h2>Quick Actions</h2>
+            </div>
+            <div class="actions-grid">
+              <button type="button" class="action-card" data-open-modal="addMoneyModal">
+                <span class="action-icon action-emerald" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </span>
+                <span class="action-title">Add Money</span>
+                <span class="action-desc">Deposit simulated funds to any wallet</span>
+              </button>
+
+              <button type="button" class="action-card" data-open-modal="transferModal">
+                <span class="action-icon action-navy" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+                </span>
+                <span class="action-title">Transfer Money</span>
+                <span class="action-desc">Atomic transfer between two wallets</span>
+              </button>
+
+              <button type="button" class="action-card" data-navigate="bills">
+                <span class="action-icon action-slate" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </span>
+                <span class="action-title">Pay Bills</span>
+                <span class="action-desc">Electricity, water, mobile, or internet</span>
+              </button>
+
+              <button type="button" class="action-card" data-navigate="history">
+                <span class="action-icon action-slate" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                </span>
+                <span class="action-title">Transaction History</span>
+                <span class="action-desc">Inspect and filter full ledger</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-header">
+              <h2>Recent Transactions</h2>
+              <button type="button" class="text-link" data-navigate="history">View all</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Transaction ID</th>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Type</th>
+                    <th class="num">Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="recentTransactionsBody"></tbody>
+              </table>
+            </div>
+            <div id="recentEmpty" class="empty-state hidden">
+              <p>No transactions recorded for this wallet yet.</p>
+              <button type="button" class="btn btn-secondary" data-open-modal="addMoneyModal">Add First Deposit</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Wallets View -->
+        <section id="view-wallets" class="view" aria-labelledby="walletsHeading">
+          <div class="section-header">
+            <div>
+              <h1 id="walletsHeading">Wallet Accounts</h1>
+              <p class="section-subtitle">Create, switch, and inspect wallet balances stored locally in your browser.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="walletsCreateBtn">Create Wallet</button>
+          </div>
+          <div class="wallets-grid" id="walletsGrid"></div>
+        </section>
+
+        <!-- Pay Bills View -->
+        <section id="view-bills" class="view" aria-labelledby="billsHeading">
+          <div class="section-header">
+            <div>
+              <h1 id="billsHeading">Pay Bills</h1>
+              <p class="section-subtitle">Simulated utility and service bill payments deducted safely after validation.</p>
+            </div>
+          </div>
+
+          <div class="bill-panel">
+            <form id="billForm" novalidate>
+              <div class="form-group">
+                <label class="form-label">Select Category</label>
+                <div class="category-grid" role="radiogroup" aria-label="Bill category">
+                  <button type="button" class="category-btn active" data-category="Electricity" aria-checked="true">Electricity</button>
+                  <button type="button" class="category-btn" data-category="Water" aria-checked="false">Water</button>
+                  <button type="button" class="category-btn" data-category="Mobile" aria-checked="false">Mobile</button>
+                  <button type="button" class="category-btn" data-category="Internet" aria-checked="false">Internet</button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="billWalletId" class="form-label">Wallet Account</label>
+                  <select id="billWalletId" class="form-input" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="billAmount" class="form-label">Amount (₹)</label>
+                  <input type="number" id="billAmount" class="form-input mono" step="0.01" min="0.01" placeholder="e.g. 450.00" required>
+                </div>
+              </div>
+
+              <div class="preset-row">
+                <span class="preset-label">Quick amounts:</span>
+                <button type="button" class="preset-btn" data-bill-preset="100">₹100</button>
+                <button type="button" class="preset-btn" data-bill-preset="250">₹250</button>
+                <button type="button" class="preset-btn" data-bill-preset="500">₹500</button>
+                <button type="button" class="preset-btn" data-bill-preset="1000">₹1,000</button>
+              </div>
+
+              <div id="billError" class="form-message error hidden" role="alert"></div>
+              <div id="billSuccess" class="form-message success hidden" role="status"></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Review &amp; Pay Bill</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Transaction History View -->
+        <section id="view-history" class="view" aria-labelledby="historyHeading">
+          <div class="section-header">
+            <div>
+              <h1 id="historyHeading">Transaction History</h1>
+              <p class="section-subtitle">Complete ledger including successful and failed attempts for the selected wallet.</p>
+            </div>
+            <button type="button" class="btn btn-secondary" id="exportCsvBtn">Export CSV</button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="segmented" role="group" aria-label="Filter transactions">
+              <button type="button" class="filter-btn active" data-filter="ALL">All</button>
+              <button type="button" class="filter-btn" data-filter="ADD_MONEY">Money Added</button>
+              <button type="button" class="filter-btn" data-filter="TRANSFER">Transfers</button>
+              <button type="button" class="filter-btn" data-filter="BILL_PAYMENT">Bill Payments</button>
+              <button type="button" class="filter-btn" data-filter="SUCCESS">Successful</button>
+              <button type="button" class="filter-btn" data-filter="FAILED">Failed</button>
+            </div>
+            <label for="historySearch" class="sr-only">Search transactions</label>
+            <input type="search" id="historySearch" class="form-input search-input" placeholder="Search ID or description">
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Transaction ID</th>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Type</th>
+                  <th class="num">Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="fullHistoryBody"></tbody>
+            </table>
+          </div>
+          <div id="historyEmpty" class="empty-state hidden">
+            <p>No transactions match the selected filter.</p>
+            <button type="button" class="btn btn-secondary" id="resetFilterBtn">Reset Filters</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Create Wallet Modal -->
+  <div class="modal-backdrop hidden" id="createWalletModal" role="dialog" aria-modal="true" aria-labelledby="createWalletTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="createWalletTitle">Create Wallet Account</h3>
+        <button type="button" class="modal-close" data-close-modal="createWalletModal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="createWalletForm" novalidate>
+        <div class="form-group">
+          <label for="newUserName" class="form-label">User Name</label>
+          <input type="text" id="newUserName" class="form-input" placeholder="e.g. Priya Nair" required>
+        </div>
+        <div class="form-group">
+          <label for="newMobile" class="form-label">Mobile Number (10 digits)</label>
+          <input type="tel" id="newMobile" class="form-input mono" placeholder="e.g. 9876543210" maxlength="10" required>
+        </div>
+        <div id="createWalletError" class="form-message error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="createWalletModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Wallet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Money Modal -->
+  <div class="modal-backdrop hidden" id="addMoneyModal" role="dialog" aria-modal="true" aria-labelledby="addMoneyTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="addMoneyTitle">Add Money</h3>
+        <button type="button" class="modal-close" data-close-modal="addMoneyModal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="addMoneyForm" novalidate>
+        <div class="form-group">
+          <label for="addWalletId" class="form-label">Wallet ID</label>
+          <select id="addWalletId" class="form-input" required></select>
+        </div>
+        <div class="form-group">
+          <label for="addAmount" class="form-label">Amount (₹)</label>
+          <input type="number" id="addAmount" class="form-input mono" step="0.01" placeholder="e.g. 1000.00" required>
+        </div>
+        <div id="addMoneyError" class="form-message error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="addMoneyModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Money</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Transfer Modal -->
+  <div class="modal-backdrop hidden" id="transferModal" role="dialog" aria-modal="true" aria-labelledby="transferTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="transferTitle">Transfer Money</h3>
+        <button type="button" class="modal-close" data-close-modal="transferModal" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="transferForm" novalidate>
+        <div class="form-group">
+          <label for="senderWalletId" class="form-label">Sender Wallet ID</label>
+          <select id="senderWalletId" class="form-input" required></select>
+        </div>
+        <div class="form-group">
+          <label for="receiverWalletId" class="form-label">Receiver Wallet ID</label>
+          <select id="receiverWalletId" class="form-input" required></select>
+        </div>
+        <div class="form-group">
+          <label for="transferAmount" class="form-label">Amount (₹)</label>
+          <input type="number" id="transferAmount" class="form-input mono" step="0.01" placeholder="e.g. 300.00" required>
+        </div>
+        <div id="transferError" class="form-message error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="transferModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Review Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-compact">
+      <div class="modal-header">
+        <h3 id="confirmTitle">Confirm Transaction</h3>
+        <button type="button" class="modal-close" id="confirmCancelX" aria-label="Close confirmation">&times;</button>
+      </div>
+      <p id="confirmSummary" class="confirm-text"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirmAcceptBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
